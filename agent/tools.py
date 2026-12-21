@@ -91,11 +91,12 @@ def truncate(text: str, limit: int) -> str:
 
 
 class Workspace:
-    def __init__(self, root, command_timeout_s=120, output_limit=8000):
+    def __init__(self, root, command_timeout_s=120, output_limit=8000, read_limit=40000):
         self.root = Path(root).resolve()
         self.root.mkdir(parents=True, exist_ok=True)
         self.command_timeout_s = command_timeout_s
         self.output_limit = output_limit
+        self.read_limit = read_limit
 
     # ---- path safety -----------------------------------------------------
     def safe_path(self, rel: str) -> Path:
@@ -112,7 +113,7 @@ class Workspace:
         p = self.safe_path(path)
         if not p.is_file():
             raise ToolError(f"File not found: {path}")
-        return truncate(p.read_text(encoding="utf-8", errors="replace"), self.output_limit)
+        return truncate(p.read_text(encoding="utf-8", errors="replace"), self.read_limit)
 
     def write_file(self, path: str, content: str) -> str:
         p = self.safe_path(path)

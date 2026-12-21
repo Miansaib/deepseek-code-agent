@@ -77,3 +77,25 @@ def build_task(spec: dict) -> str:
     spec_json = json.dumps(compact_spec(spec), ensure_ascii=False, separators=(",", ":"))
     return "\n\n".join([header, TARGET_PROFILE, BEHAVIOUR, LAYOUT, RULES,
                         "SPECIFICATION (JSON):\n" + spec_json])
+
+
+FOLLOW_UP = """\
+FOLLOW-UP TASK. This workspace contains a project generated earlier for {system} (the
+specification is in docs/spec.json, the overview in README.md). A reviewer tested it and asks
+for these changes:
+
+{instructions}
+
+How to work:
+- Start with list_dir, then read only the files you need. Make focused changes with edit_file;
+  do not regenerate or restructure the project.
+- Keep the tests and README.md consistent with your changes. Add or update tests where the
+  change can be tested without a display.
+- Platform rules are unchanged: Python standard library (tkinter, sqlite3), pytest only.
+  Never run main.py; verify with `python -m pytest -q`.
+- When you call finish, the harness runs the tests and starts main.py for a few seconds; if
+  that fails, finish is rejected and you get the error to fix."""
+
+
+def build_followup_task(instructions: str, system: str = "Space Fractions") -> str:
+    return FOLLOW_UP.format(system=system, instructions=instructions.strip())

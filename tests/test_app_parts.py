@@ -152,3 +152,43 @@ def test_finish_gate_rejects_then_accepts(tmp_path):
     result = agent.run("task")
     assert result.status == "finished" and result.summary == "fixed" and result.steps == 2
     assert seen.count("verify") == 2
+
+
+# ---------------------------------------------------------------- follow-up round
+from agent.pipeline import run_followup  # noqa: E402
+from agent.task_builder import build_followup_task  # noqa: E402
+
+
+def test_followup_task_has_instructions_not_spec():
+    task = build_followup_task("1. Make the intro clickable.")
+    assert "1. Make the intro clickable." in task and "edit_file" in task
+    assert "SPECIFICATION (JSON)" not in task
+
+
+def test_followup_edits_existing_project(tmp_path):
+    (tmp_path / "main.py").write_text("print('v1')\n")
+    (tmp_path / "keep.py").write_text("x = 1\n")
+    call = lambda i, name, **a: {"id": f"c{i}", "type": "function",
+                                  "function": {"name": name, "arguments": json.dumps(a)}}
+    llm = ScriptedLLM([
+        {"role": "assistant", "content": None,
+         "tool_calls": [call(1, "edit_file", path="main.py", old_text="v1", new_text="v2")]},
+        {"role": "assistant", "content": None, "tool_calls": [call(2, "finish", summary="fixed")]},
+    ])
+    r = run_followup(tmp_path, "Print v2.", AgentConfig(api_key="t"), llm=llm, verifier=None)
+    assert r.status == "finished" and (tmp_path / "main.py").read_text() == "print('v2')\n"
+    assert (tmp_path / "keep.py").exists()               # nothing regenerated
+    assert "Print v2." in llm.first_task
+
+
+def test_followup_needs_existing_project(tmp_path):
+    import pytest
+    with pytest.raises(FileNotFoundError):
+        run_followup(tmp_path, "anything", AgentConfig(api_key="t"))
+
+
+def test_read_file_returns_large_files_whole(tmp_path):
+    ws = Workspace(tmp_path, output_limit=100)
+    big = "x = 1\n" * 3000                                # 18,000 characters
+    (tmp_path / "big.py").write_text(big)
+    assert ws.read_file("big.py") == big                 # not cut at the command-output limit

@@ -40,4 +40,5 @@ class AgentConfig:
     max_output_tokens: int = 16384   # max tokens the model may write per call (large files)
     thinking: bool = False           # DeepSeek "thinking mode" (better, but more output tokens)
     command_timeout_s: int = 120     # kill run_command after this many seconds
-    tool_output_limit: int = 8000    # characters of tool output sent back to the model
+    tool_output_limit: int = 8000    # characters of command output sent back to the model
+    read_limit: int = 40000          # characters of a file that read_file returns (edits need it whole)

@@ -9,7 +9,7 @@ from preprocess.build_spec import build_spec, summary, to_json
 
 from .config import AgentConfig
 from .loop import Agent, AgentResult
-from .task_builder import build_task
+from .task_builder import build_followup_task, build_task
 from .verify import verify_project
 
 
@@ -37,3 +37,19 @@ def run_pipeline(doc_path, views_path, out_dir, config: AgentConfig, on_event=No
     if on_agent:
         on_agent(agent)  # lets the GUI's Stop button reach the agent
     return agent.run(build_task(spec))
+
+
+def run_followup(out_dir, instructions: str, config: AgentConfig, on_event=None, ledger_path=None,
+                 on_agent=None, llm=None, verifier=verify_project) -> AgentResult:
+    """Feedback round: the agent revises the project already in out_dir (no new spec, no regeneration)."""
+    out = Path(out_dir)
+    if not (out / "main.py").is_file():
+        raise FileNotFoundError(f"No generated project in {out} (main.py not found). Run the agent first.")
+    if not instructions.strip():
+        raise ValueError("Follow-up instructions are empty.")
+    on_event = on_event or (lambda kind, data: None)
+    agent = Agent(config, out, llm=llm, on_event=on_event,
+                  log_path=out / ".agent" / "run_log.jsonl", ledger_path=ledger_path, verifier=verifier)
+    if on_agent:
+        on_agent(agent)
+    return agent.run(build_followup_task(instructions))

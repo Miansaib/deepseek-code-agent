@@ -28,7 +28,7 @@ from agent.config import DEFAULT_MODEL, AgentConfig  # noqa: E402
 from agent.events import format_event  # noqa: E402
 from agent.ledger import CostLedger  # noqa: E402
 from agent.paths import default_ledger_path, settings_path, user_data_dir  # noqa: E402
-from agent.pipeline import run_pipeline  # noqa: E402
+from agent.pipeline import run_followup, run_pipeline  # noqa: E402
 from agent.pyrunner import python_command  # noqa: E402
 
 APP_TITLE = "DeepSeek Code Agent"
@@ -74,7 +74,7 @@ class AgentApp:
         self.settings = self._load_settings()
 
         root.title(APP_TITLE)
-        root.geometry("980x700")
+        root.geometry("980x760")
         root.minsize(820, 560)
         self._build()
         self._refresh_spent()
@@ -119,10 +119,17 @@ class AgentApp:
         ttk.Entry(opts, textvariable=self.steps_var, width=5).pack(side="left", padx=(4, 16))
         ttk.Checkbutton(opts, text="Thinking mode", variable=self.thinking_var).pack(side="left")
 
+        ttk.Label(form, text="Follow-up instructions\n(review feedback for the\nexisting project)").grid(
+            row=5, column=0, sticky="nw", **pad)
+        self.followup_text = tk.Text(form, height=4, wrap="word", font=("Segoe UI", 10))
+        self.followup_text.grid(row=5, column=1, columnspan=2, sticky="ew", **pad)
+
         buttons = ttk.Frame(self.root, padding=(10, 0))
         buttons.pack(fill="x")
         self.run_btn = ttk.Button(buttons, text="▶  Run agent", command=self._start)
         self.run_btn.pack(side="left")
+        self.followup_btn = ttk.Button(buttons, text="↻  Apply follow-up", command=self._start_followup)
+        self.followup_btn.pack(side="left", padx=6)
         self.stop_btn = ttk.Button(buttons, text="■  Stop", command=self._stop, state="disabled")
         self.stop_btn.pack(side="left", padx=6)
         ttk.Button(buttons, text="Open output folder", command=self._open_output).pack(side="left", padx=6)
@@ -158,13 +165,20 @@ class AgentApp:
     def _toggle_key(self):
         self.key_entry.config(show="" if self.key_entry.cget("show") else "•")
 
-    def _validate(self):
+    def _validate(self, followup: bool = False):
         problems = []
         if not self.key_var.get().strip():
             problems.append("Enter your DeepSeek API key.")
-        for name, var in (("Documentation", self.doc_var), ("Views", self.views_var)):
-            if not Path(var.get()).is_file():
-                problems.append(f"{name} file not found: {var.get()}")
+        if followup:
+            if not (Path(self.out_var.get()) / "main.py").is_file():
+                problems.append("No generated project in the output folder yet (main.py not found). "
+                                "Use Run agent first.")
+            if not self.followup_text.get("1.0", "end").strip():
+                problems.append("Write the follow-up instructions first.")
+        else:
+            for name, var in (("Documentation", self.doc_var), ("Views", self.views_var)):
+                if not Path(var.get()).is_file():
+                    problems.append(f"{name} file not found: {var.get()}")
         if not self.out_var.get().strip():
             problems.append("Choose an output folder.")
         try:
@@ -178,14 +192,17 @@ class AgentApp:
             messagebox.showerror(APP_TITLE, "\n".join(problems))
             return None
         out = Path(self.out_var.get())
-        if out.exists() and any(p.name not in ("docs", ".agent") for p in out.iterdir()):
+        if not followup and out.exists() and any(p.name not in ("docs", ".agent") for p in out.iterdir()):
             if not messagebox.askyesno(APP_TITLE, f"{out} is not empty. The agent may overwrite files "
                                                   "there. Continue?"):
                 return None
         return budget, steps
 
-    def _start(self):
-        checked = self._validate()
+    def _start_followup(self):
+        self._start(followup=True)
+
+    def _start(self, followup: bool = False):
+        checked = self._validate(followup)
         if not checked:
             return
         budget, steps = checked
@@ -199,13 +216,18 @@ class AgentApp:
 
         # Read every Tkinter value HERE, on the main thread: the worker thread must not touch Tkinter.
         doc, views, out = self.doc_var.get(), self.views_var.get(), self.out_var.get()
+        instructions = self.followup_text.get("1.0", "end").strip()
+        if followup:
+            self._append(f"== Follow-up round on {out}\n{instructions}\n")
 
         def work():
             try:
-                result = run_pipeline(doc, views, out, config,
-                                      on_event=lambda k, d: self.events.put((k, d)),
-                                      ledger_path=self.ledger_path,
-                                      on_agent=lambda a: setattr(self, "agent", a))
+                common = dict(on_event=lambda k, d: self.events.put((k, d)), ledger_path=self.ledger_path,
+                              on_agent=lambda a: setattr(self, "agent", a))
+                if followup:
+                    result = run_followup(out, instructions, config, **common)
+                else:
+                    result = run_pipeline(doc, views, out, config, **common)
                 self.events.put(("done", {"status": result.status, "files": result.files_written}))
             except Exception as e:  # show any crash in the GUI instead of losing it
                 self.events.put(("crash", {"error": f"{type(e).__name__}: {e}"}))
@@ -297,6 +319,7 @@ class AgentApp:
 
     def _set_running(self, running: bool):
         self.run_btn.config(state="disabled" if running else "normal")
+        self.followup_btn.config(state="disabled" if running else "normal")
         self.stop_btn.config(state="normal" if running else "disabled")
         if not running:
             self.agent = None

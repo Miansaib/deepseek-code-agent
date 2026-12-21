@@ -45,7 +45,8 @@ class Agent:
     def __init__(self, config: AgentConfig, workspace_dir, llm=None, on_event=None,
                  log_path=None, clock=None, ledger_path=None, verifier=None):
         self.config = config
-        self.ws = Workspace(workspace_dir, config.command_timeout_s, config.tool_output_limit)
+        self.ws = Workspace(workspace_dir, config.command_timeout_s, config.tool_output_limit,
+                            config.read_limit)
         if llm is None:
             from .llm import DeepSeekLLM
             llm = DeepSeekLLM(config.api_key, config.base_url, config.model, config.thinking)
