@@ -16,6 +16,7 @@ run_as_python_if_requested()
 import json  # noqa: E402  (imports after the --python check on purpose)
 import os  # noqa: E402
 import queue  # noqa: E402
+import shutil  # noqa: E402
 import subprocess  # noqa: E402
 import threading  # noqa: E402
 import tkinter as tk  # noqa: E402
@@ -26,7 +27,7 @@ from tkinter.scrolledtext import ScrolledText  # noqa: E402
 from agent.config import DEFAULT_MODEL, AgentConfig  # noqa: E402
 from agent.events import format_event  # noqa: E402
 from agent.ledger import CostLedger  # noqa: E402
-from agent.paths import default_ledger_path, settings_path  # noqa: E402
+from agent.paths import default_ledger_path, settings_path, user_data_dir  # noqa: E402
 from agent.pipeline import run_pipeline  # noqa: E402
 from agent.pyrunner import python_command  # noqa: E402
 
@@ -41,8 +42,25 @@ def app_dir() -> Path:
 
 
 def bundled_inputs() -> Path:
-    base = Path(getattr(sys, "_MEIPASS", app_dir()))  # PyInstaller unpacks data files to _MEIPASS
-    return base / "inputs"
+    """The example architecture files, in a folder that stays put.
+
+    Inside the one-file .exe the files live in a temporary folder (sys._MEIPASS) that Windows
+    deletes when the app closes, so they are copied once to the user's data folder.
+    """
+    if not getattr(sys, "frozen", False):
+        return app_dir() / "inputs"
+    src = Path(sys._MEIPASS) / "inputs"
+    dst = user_data_dir() / "inputs"
+    dst.mkdir(parents=True, exist_ok=True)
+    for f in src.glob("*.md"):
+        if not (dst / f.name).exists():
+            shutil.copy2(f, dst / f.name)
+    return dst
+
+
+def existing(path, fallback) -> str:
+    """A saved path if it still exists, otherwise the default."""
+    return path if path and Path(path).exists() else str(fallback)
 
 
 class AgentApp:
@@ -72,8 +90,8 @@ class AgentApp:
 
         inputs = bundled_inputs()
         self.key_var = tk.StringVar(value=self.settings.get("api_key") or os.environ.get("DEEPSEEK_API_KEY", ""))
-        self.doc_var = tk.StringVar(value=self.settings.get("doc") or str(inputs / "Architecture_Documentation.md"))
-        self.views_var = tk.StringVar(value=self.settings.get("views") or str(inputs / "Architecture_View.md"))
+        self.doc_var = tk.StringVar(value=existing(self.settings.get("doc"), inputs / "Architecture_Documentation.md"))
+        self.views_var = tk.StringVar(value=existing(self.settings.get("views"), inputs / "Architecture_View.md"))
         self.out_var = tk.StringVar(value=self.settings.get("out") or str(Path.home() / "SpaceFractions_generated"))
         self.budget_var = tk.StringVar(value=str(self.settings.get("budget", 0.90)))
         self.steps_var = tk.StringVar(value=str(self.settings.get("max_steps", 60)))
