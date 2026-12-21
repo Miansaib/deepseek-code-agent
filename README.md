@@ -4,8 +4,8 @@ A simplified Claude-Code-style coding agent. It reads an architecture specificat
 generates a complete project (source, tests, README) by calling DeepSeek V4 Pro through the
 official DeepSeek API, with a hard spending limit under US$1 per run.
 
-> Status: the agent core, the command line, and the spec preprocessor are done. The Windows GUI
-> (.exe) and the Space Fractions generation come next.
+> Status: the agent core, command line, spec preprocessor, and Windows GUI (.exe) are done.
+> Generating the Space Fractions game is next.
 
 ## How it works
 
@@ -34,6 +34,10 @@ official DeepSeek API, with a hard spending limit under US$1 per run.
 | `agent/config.py` | Model, prices, and limits |
 | `agent/prompts.py` | System prompt |
 | `run_agent.py` | Command-line entry point |
+| `app.py` | Tkinter desktop app (also the `--python` runner inside the .exe) |
+| `agent/pipeline.py`, `agent/task_builder.py` | Inputs → spec → task → agent |
+| `agent/pyrunner.py` | Built-in Python runner for the .exe |
+| `build_exe.ps1` | PyInstaller build script |
 | `preprocess/` | Markdown and PlantUML parsers, spec builder, consistency checks |
 | `preprocess_spec.py` | Command line for the spec converter |
 
@@ -90,6 +94,34 @@ Issues found in the Task 1 specification:
 | design | QuestionComponent and UserComponent have no detailed design (stack, API, schema) |
 | sre | An SLO of 99.99% implies a 0.01% error budget, but the document states 1% |
 | completeness | The testing matrix (section H) has only empty cells |
+
+## Desktop app (`app.py` → `DeepSeekCodeAgent.exe`)
+
+A Tkinter window with the API key (masked; optionally remembered in the user's profile), the two
+architecture files, the output folder, the budget, Run and Stop buttons, a live log, and spending
+for this run and for all runs. **Run generated app** starts the generated `main.py`.
+
+```
+inputs ─► preprocess (spec.json) ─► task prompt ─► agent loop ─► generated project
+            agent/pipeline.py         agent/task_builder.py
+```
+
+The agent runs in a background thread, and its events reach the window through a queue, because
+Tkinter may only be used from the main thread.
+
+**No Python needed on the target PC.** The .exe contains Python and doubles as an interpreter:
+`DeepSeekCodeAgent.exe --python -m pytest -q` or `--python main.py` (see `agent/pyrunner.py`).
+`run_command` automatically rewrites `python ...` and `pytest ...` to this form, so the agent can
+test the code it generates, and the user can start the generated game, on a machine without Python.
+
+Build it (Windows, project virtual environment active):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build_exe.ps1     # -> dist\DeepSeekCodeAgent.exe
+```
+
+The spending ledger and the settings are kept in `%APPDATA%\DeepSeekCodeAgent\`, shared by the
+command line and the .exe.
 
 ## Run it (Windows, Python 3.10+)
 

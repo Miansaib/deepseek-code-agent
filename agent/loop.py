@@ -112,6 +112,7 @@ class Agent:
             self._emit("llm", {"step": step, "text": msg.get("content") or "",
                                "tool_calls": [tc["function"]["name"] for tc in msg.get("tool_calls", [])],
                                "usage": usage, "call_cost": round(call_cost, 6),
+                               "spent_run": self.cost.spent_usd, "spent_all": self.cost.total_usd,
                                "total": self.cost.summary()})
 
             tool_calls = msg.get("tool_calls") or []

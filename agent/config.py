@@ -37,7 +37,7 @@ class AgentConfig:
     # Hard stop below the professor's $1 limit, so rounding can never push us over.
     budget_usd: float = 0.90
     max_steps: int = 40              # max LLM calls in one run
-    max_output_tokens: int = 8192    # max tokens the model may write per call
+    max_output_tokens: int = 16384   # max tokens the model may write per call (large files)
     thinking: bool = False           # DeepSeek "thinking mode" (better, but more output tokens)
     command_timeout_s: int = 120     # kill run_command after this many seconds
     tool_output_limit: int = 8000    # characters of tool output sent back to the model

@@ -13,7 +13,9 @@ import re
 import subprocess
 from pathlib import Path
 
-SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "venv", ".venv", "node_modules"}
+from .pyrunner import rewrite_python
+
+SKIP_DIRS = {".git", "__pycache__", ".pytest_cache", "venv", ".venv", "node_modules", ".agent"}
 
 # A simple deny-list. This is a safety net against obvious accidents,
 # NOT a real security sandbox: a shell command can still reach outside the workspace.
@@ -159,9 +161,14 @@ class Workspace:
         for pattern in BLOCKED_COMMANDS:
             if re.search(pattern, low):
                 raise ToolError(f"Command blocked by safety rule: {command}")
-        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1")
+        env = dict(os.environ, PYTHONIOENCODING="utf-8", PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1")
+        # "python ..." must use OUR interpreter (inside the .exe there may be no other Python).
+        command = rewrite_python(command)
+        kwargs = {}
+        if os.name == "nt":
+            kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW  # no console window flashing up
         try:
-            proc = subprocess.run(command, shell=True, cwd=self.root, env=env,
+            proc = subprocess.run(command, shell=True, **kwargs, cwd=self.root, env=env,
                                   capture_output=True, timeout=self.command_timeout_s)
         except subprocess.TimeoutExpired:
             return f"TIMEOUT after {self.command_timeout_s}s (did it start a GUI or wait for input?)"
