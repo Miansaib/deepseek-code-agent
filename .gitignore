@@ -1,0 +1,10 @@
+output/
+__pycache__/
+*.pyc
+.pytest_cache/
+*_log.jsonl
+build/
+dist/
+*.spec
+.env
+.venv/
