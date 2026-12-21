@@ -5,7 +5,7 @@ The LLM never touches files directly. It asks for a tool call such as
 and this module performs it inside one folder (the workspace) and returns a
 text result that goes back into the conversation.
 
-Tools: read_file, write_file, edit_file, list_dir, run_command.
+Tools: read_file, write_file, edit_file, list_dir, search_files, run_command.
 (`finish` is also offered to the model, but the agent loop handles it.)
 """
 import os
@@ -35,10 +35,22 @@ BLOCKED_COMMANDS = [
 TOOL_SCHEMAS = [
     {"type": "function", "function": {
         "name": "read_file",
-        "description": "Read a UTF-8 text file in the workspace.",
+        "description": ("Read a UTF-8 text file in the workspace: the whole file, or `limit` lines "
+                        "starting at line `offset` (1-based) to save tokens on large files."),
         "parameters": {"type": "object", "properties": {
-            "path": {"type": "string", "description": "Path relative to the workspace root."}},
+            "path": {"type": "string", "description": "Path relative to the workspace root."},
+            "offset": {"type": "integer", "description": "First line to read (1-based). Optional."},
+            "limit": {"type": "integer", "description": "Number of lines to read. Optional."}},
             "required": ["path"]}}},
+    {"type": "function", "function": {
+        "name": "search_files",
+        "description": ("Search text files for a regular expression and return file:line: text for "
+                        "each match. Use this instead of grep/findstr: it works on every OS."),
+        "parameters": {"type": "object", "properties": {
+            "pattern": {"type": "string", "description": "Python regular expression."},
+            "path": {"type": "string", "description": "Folder or file to search. Default '.'"},
+            "glob": {"type": "string", "description": "File name filter, e.g. '*.py'. Default '*'"}},
+            "required": ["pattern"]}}},
     {"type": "function", "function": {
         "name": "write_file",
         "description": "Create or overwrite a file with the full content given. Parent folders are created.",
@@ -109,11 +121,43 @@ class Workspace:
         return p
 
     # ---- tools -------------------------------------------------------------
-    def read_file(self, path: str) -> str:
+    def read_file(self, path: str, offset: int = 1, limit: int = 0) -> str:
+        """Whole file, or `limit` lines starting at line `offset` (1-based)."""
         p = self.safe_path(path)
         if not p.is_file():
             raise ToolError(f"File not found: {path}")
-        return truncate(p.read_text(encoding="utf-8", errors="replace"), self.read_limit)
+        text = p.read_text(encoding="utf-8", errors="replace")
+        if offset <= 1 and not limit:
+            return truncate(text, self.read_limit)
+        lines = text.splitlines(keepends=True)
+        start = max(int(offset), 1)
+        end = len(lines) if not limit else min(len(lines), start - 1 + int(limit))
+        if start > len(lines):
+            raise ToolError(f"{path} has only {len(lines)} lines.")
+        body = "".join(lines[start - 1:end])
+        return f"[{path}: lines {start}-{end} of {len(lines)}]\n" + truncate(body, self.read_limit)
+
+    def search_files(self, pattern: str, path: str = ".", glob: str = "*") -> str:
+        """Regex search through text files (works the same on Windows and Linux; no grep needed)."""
+        try:
+            rx = re.compile(pattern)
+        except re.error as e:
+            raise ToolError(f"Invalid regular expression: {e}")
+        base = self.safe_path(path)
+        files = [base] if base.is_file() else sorted(
+            f for f in base.rglob(glob) if f.is_file() and not (set(f.relative_to(base).parts) & SKIP_DIRS))
+        hits = []
+        for f in files:
+            try:
+                text = f.read_text(encoding="utf-8")
+            except (UnicodeDecodeError, OSError):
+                continue  # binary or unreadable file
+            for n, line in enumerate(text.splitlines(), 1):
+                if rx.search(line):
+                    hits.append(f"{f.relative_to(self.root).as_posix()}:{n}: {line.strip()[:200]}")
+                    if len(hits) >= 200:
+                        return "\n".join(hits) + "\n... (stopped at 200 matches; narrow the search)"
+        return "\n".join(hits) or "No matches."
 
     def write_file(self, path: str, content: str) -> str:
         p = self.safe_path(path)
@@ -183,7 +227,7 @@ class Workspace:
         """Run tool `name` with `args`. Always returns text, never raises."""
         handlers = {"read_file": self.read_file, "write_file": self.write_file,
                     "edit_file": self.edit_file, "list_dir": self.list_dir,
-                    "run_command": self.run_command}
+                    "run_command": self.run_command, "search_files": self.search_files}
         if name not in handlers:
             return f"ERROR: unknown tool '{name}'"
         try:

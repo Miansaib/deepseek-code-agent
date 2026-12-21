@@ -1,5 +1,6 @@
 """Offline tests: a FakeLLM plays the model, so no DeepSeek tokens are spent."""
 import json
+import os
 import sys
 from datetime import datetime, timezone
 
@@ -213,3 +214,29 @@ def test_budget_counts_earlier_runs(tmp_path):
     r = agent.run("task")
     assert r.status == "budget" and llm.seen == []   # refused before spending anything
     assert json.loads(ledger.read_text())["runs"][1]["status"] == "budget"
+
+
+# ---------------------------------------------------------------- read ranges, search, platform prompt
+def test_read_file_line_range(tmp_path):
+    ws = Workspace(tmp_path)
+    ws.write_file("a.py", "".join(f"line {i}\n" for i in range(1, 11)))
+    out = ws.dispatch("read_file", {"path": "a.py", "offset": 3, "limit": 2})
+    assert out == "[a.py: lines 3-4 of 10]\nline 3\nline 4\n"
+    assert ws.dispatch("read_file", {"path": "a.py", "offset": 50}).startswith("ERROR")
+
+
+def test_search_files_finds_matches_and_skips_cache(tmp_path):
+    ws = Workspace(tmp_path)
+    ws.write_file("pkg/app.py", "import tempfile\nx = 1\n")
+    ws.write_file("pkg/other.py", "y = 2\n")
+    ws.write_file("__pycache__/junk.py", "import tempfile\n")
+    out = ws.dispatch("search_files", {"pattern": r"tempfile|gettempdir", "glob": "*.py"})
+    assert out == "pkg/app.py:1: import tempfile"
+    assert ws.dispatch("search_files", {"pattern": "nothing_here"}) == "No matches."
+    assert ws.dispatch("search_files", {"pattern": "("}).startswith("ERROR")
+
+
+def test_system_prompt_names_the_platform():
+    from agent.prompts import SYSTEM_PROMPT
+    assert "search_files" in SYSTEM_PROMPT
+    assert ("Windows" in SYSTEM_PROMPT) == (os.name == "nt")
