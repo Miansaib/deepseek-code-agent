@@ -91,10 +91,64 @@ def test_pipeline_end_to_end_with_fake_model(tmp_path):
     ])
     events = []
     result = run_pipeline(DOC, VIEWS, out, AgentConfig(api_key="t"), on_event=lambda k, d: events.append(k),
-                          ledger_path=tmp_path / "ledger.json", llm=llm)
+                          ledger_path=tmp_path / "ledger.json", llm=llm, verifier=None)
     assert result.status == "finished" and (out / "main.py").exists()
     assert json.loads((out / "docs" / "spec.json").read_text(encoding="utf-8"))["requirements"]
     assert (out / ".agent" / "run_log.jsonl").exists()
     assert events[0] == "spec" and "end" in events
     assert "SPECIFICATION (JSON)" in llm.first_task
 
+
+
+# ---------------------------------------------------------------- verification gate
+from agent.loop import Agent  # noqa: E402
+from agent.tools import Workspace  # noqa: E402
+from agent.verify import verify_project  # noqa: E402
+
+
+def _project(tmp_path, main_code, test_code="def test_ok():\n    assert True\n"):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests" / "test_a.py").write_text(test_code)
+    (tmp_path / "main.py").write_text(main_code)
+    return Workspace(tmp_path)
+
+
+def test_verify_accepts_app_that_keeps_running(tmp_path):
+    ok, report = verify_project(_project(tmp_path, "import time\ntime.sleep(30)\n"), app_seconds=2)
+    assert ok, report
+    assert "TESTS: passed" in report and "APP START: ok" in report
+
+
+def test_verify_rejects_crashing_app(tmp_path):
+    ok, report = verify_project(_project(tmp_path, "from nowhere import IntroScreen\n"), app_seconds=2)
+    assert not ok and "crashed" in report and "ModuleNotFoundError" in report
+
+
+def test_verify_rejects_traceback_while_running(tmp_path):
+    code = ("import sys, time, traceback\n"
+            "try:\n    1/0\nexcept ZeroDivisionError:\n    traceback.print_exc()\n"
+            "time.sleep(30)\n")
+    ok, report = verify_project(_project(tmp_path, code), app_seconds=2)
+    assert not ok and "ZeroDivisionError" in report
+
+
+def test_verify_rejects_app_that_exits_at_once_and_failing_tests(tmp_path):
+    ws = _project(tmp_path, "print('bye')\n", test_code="def test_bad():\n    assert False\n")
+    ok, report = verify_project(ws, app_seconds=2)
+    assert not ok and "TESTS: FAILED" in report and "exited immediately" in report
+
+
+def test_finish_gate_rejects_then_accepts(tmp_path):
+    verdicts = [(False, "APP START: FAILED - crashed"), (True, "all good")]
+    call = lambda i, name, **a: {"id": f"c{i}", "type": "function",
+                                  "function": {"name": name, "arguments": json.dumps(a)}}
+    llm = ScriptedLLM([
+        {"role": "assistant", "content": None, "tool_calls": [call(1, "finish", summary="first try")]},
+        {"role": "assistant", "content": None, "tool_calls": [call(2, "finish", summary="fixed")]},
+    ])
+    seen = []
+    agent = Agent(AgentConfig(api_key="t"), tmp_path, llm=llm,
+                  verifier=lambda ws: verdicts.pop(0), on_event=lambda k, d: seen.append(k))
+    result = agent.run("task")
+    assert result.status == "finished" and result.summary == "fixed" and result.steps == 2
+    assert seen.count("verify") == 2

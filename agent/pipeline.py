@@ -10,6 +10,7 @@ from preprocess.build_spec import build_spec, summary, to_json
 from .config import AgentConfig
 from .loop import Agent, AgentResult
 from .task_builder import build_task
+from .verify import verify_project
 
 
 def prepare(doc_path, views_path, out_dir):
@@ -24,13 +25,15 @@ def prepare(doc_path, views_path, out_dir):
 
 
 def run_pipeline(doc_path, views_path, out_dir, config: AgentConfig, on_event=None,
-                 ledger_path=None, on_agent=None, llm=None) -> AgentResult:
-    """llm: leave None for DeepSeek; tests pass a fake model here."""
+                 ledger_path=None, on_agent=None, llm=None, verifier=verify_project) -> AgentResult:
+    """llm: leave None for DeepSeek; tests pass a fake model here.
+    verifier: the finish gate (tests + app start-up check); None disables it."""
     on_event = on_event or (lambda kind, data: None)
     spec, spec_path = prepare(doc_path, views_path, out_dir)
     on_event("spec", {"path": str(spec_path), "summary": summary(spec)})
     agent = Agent(config, out_dir, llm=llm, on_event=on_event,
-                  log_path=Path(out_dir) / ".agent" / "run_log.jsonl", ledger_path=ledger_path)
+                  log_path=Path(out_dir) / ".agent" / "run_log.jsonl", ledger_path=ledger_path,
+                  verifier=verifier)
     if on_agent:
         on_agent(agent)  # lets the GUI's Stop button reach the agent
     return agent.run(build_task(spec))

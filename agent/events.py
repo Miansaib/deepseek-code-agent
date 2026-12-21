@@ -18,6 +18,9 @@ def format_event(kind: str, data: dict) -> str:
     if kind == "tool":
         first = data["output"].splitlines()[0] if data["output"] else ""
         return f"   tool {data['name']}({data['args']})\n     -> {first[:200]}"
+    if kind == "verify":
+        verdict = "PASSED" if data["ok"] else "REJECTED finish"
+        return f"   == verification gate: {verdict}\n" + "\n".join("      " + l for l in data["report"].splitlines())
     if kind == "end":
         return f"\n== {data['status'].upper()}: {data['summary']}\n   {data['cost']}"
     return f"{kind}: {data}"

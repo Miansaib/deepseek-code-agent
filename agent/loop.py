@@ -22,7 +22,8 @@ from .ledger import CostLedger
 from .prompts import SYSTEM_PROMPT
 from .tools import TOOL_SCHEMAS, Workspace, truncate
 
-MAX_NUDGES = 2  # how often we push a model that stops talking without calling finish
+MAX_NUDGES = 2       # how often we push a model that stops talking without calling finish
+MAX_REJECTIONS = 3   # how often the verification gate may refuse `finish` before we accept it
 
 
 @dataclass
@@ -42,7 +43,7 @@ def estimate_tokens(messages, tools) -> int:
 
 class Agent:
     def __init__(self, config: AgentConfig, workspace_dir, llm=None, on_event=None,
-                 log_path=None, clock=None, ledger_path=None):
+                 log_path=None, clock=None, ledger_path=None, verifier=None):
         self.config = config
         self.ws = Workspace(workspace_dir, config.command_timeout_s, config.tool_output_limit)
         if llm is None:
@@ -55,7 +56,9 @@ class Agent:
         self._run_index = None
         self.on_event = on_event or (lambda kind, data: None)
         self.log_path = Path(log_path) if log_path else None
-        self.stop_requested = False  # the GUI's Stop button will set this (Day 4)
+        self.stop_requested = False  # the GUI's Stop button sets this
+        # verifier(workspace) -> (ok, report): checked when the model calls finish.
+        self.verifier = verifier
 
     # ---- helpers ------------------------------------------------------------
     def _emit(self, kind: str, data: dict):
@@ -73,6 +76,7 @@ class Agent:
                     {"role": "user", "content": task}]
         files_written = []
         nudges = 0
+        rejections = 0
         if self.ledger:
             self._run_index = self.ledger.start_run(task.strip().splitlines()[0][:80] if task.strip() else "")
         self._emit("start", {"model": self.config.model, "budget_usd": self.config.budget_usd,
@@ -145,8 +149,16 @@ class Agent:
                     args = {}
                 else:
                     if name == "finish":
-                        finished_summary = args.get("summary", "")
                         output = "OK"
+                        if self.verifier and rejections < MAX_REJECTIONS:
+                            ok, report = self.verifier(self.ws)
+                            self._emit("verify", {"step": step, "ok": ok, "report": truncate(report, 1500)})
+                            if not ok:
+                                rejections += 1
+                                output = ("FINISH REJECTED - the project does not pass verification. "
+                                          "Fix the problems below, then call finish again.\n" + report)
+                        if output == "OK":
+                            finished_summary = args.get("summary", "")
                     else:
                         output = self.ws.dispatch(name, args)
                         if name in ("write_file", "edit_file") and not output.startswith("ERROR"):

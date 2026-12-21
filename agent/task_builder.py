@@ -25,6 +25,8 @@ REQUIRED BEHAVIOUR (from the diagrams):
   transitions raise an error. Follow ActivityDiagram: play -> game over? -> calculate score ->
   display score.
 - View Score and View Help for the end user.
+- The UI must respect the state machine: while Paused, disable answering and ending the game
+  (resume first). Show correct-answer feedback in green and wrong-answer feedback in red.
 - Admin: Update Questions (add, edit, delete), protected by an admin PIN stored as a salted hash
   (security, ASR-2). Questions are kept in SQLite (data durability, ASR-1). Ship at least 10 seed
   questions suitable for grade 6 (equivalent fractions, simplifying, comparing, adding).
@@ -35,20 +37,28 @@ PROJECT LAYOUT (create these top-level items):
   main.py            entry point: `python main.py` opens the game window
   space_fractions/   the package (component subpackages + a ui subpackage)
   tests/             pytest tests for all non-UI logic: models, state machine, scoring, answer
-                     checking, question repository (use a temporary database), admin PIN
-  requirements.txt   pytest only
+                     checking, question repository (use a temporary database), admin PIN.
+                     Plus tests/test_ui_smoke.py: create the app with a temporary database and a
+                     withdrawn window, show every screen once, then destroy it - without calling
+                     mainloop(). Skip it (pytest.skip) if tkinter cannot open a display.
+  requirements.txt   pytest>=8 only (no exact pin)
   README.md          how to run and test; component-to-module mapping; traceability table
                      (requirement or use case -> module -> test); section "Deviations from the
                      specification" (document's stack vs chosen, with reasons); section
                      "Specification issues" (each consistency issue below and how you handled it)
   Dockerfile         runs the test suite (optional, keep it short)
-The specification is already saved as docs/spec.json; do not rewrite it."""
+The full specification is included at the end of this message (also saved as docs/spec.json):
+do not read or rewrite that file."""
 
 RULES = """\
 RULES
 - UI code imports the logic, never the other way round. Tests must not need a display.
 - Never run main.py or anything that opens a window. Verify with `python -m pytest -q` and fix
   failures until all tests pass.
+- Screens that schedule after() callbacks must cancel them when the screen is closed.
+- When you call finish, the harness verifies the project itself: it runs the tests AND starts
+  main.py for a few seconds. If the app crashes or prints a traceback, finish is rejected and
+  you get the error to fix.
 - Write each file completely in a single write_file call (no placeholders). Use edit_file for fixes.
 - When everything passes, call finish with a short summary."""
 
