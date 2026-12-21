@@ -14,7 +14,8 @@ from agent import Agent, AgentConfig
 
 def print_event(kind, data):
     if kind == "start":
-        print(f"== Agent start | model {data['model']} | budget ${data['budget_usd']:.2f}")
+        print(f"== Agent start | model {data['model']} | budget for all runs ${data['budget_usd']:.2f}"
+              f" | already spent ${data['prior_spent_usd']:.4f}")
         print(f"   workspace: {data['workspace']}")
     elif kind == "llm":
         text = (data["text"] or "").strip().replace("\n", " ")
@@ -38,7 +39,8 @@ def main():
     g.add_argument("--task", help="task text")
     g.add_argument("--task-file", help="file containing the task")
     ap.add_argument("--out", default="output/run", help="workspace / output folder")
-    ap.add_argument("--budget", type=float, default=0.90, help="hard USD limit (default 0.90)")
+    ap.add_argument("--budget", type=float, default=0.90, help="hard USD limit for ALL runs together (default 0.90)")
+    ap.add_argument("--ledger", default="cost_ledger.json", help="file that stores spending across runs")
     ap.add_argument("--max-steps", type=int, default=40)
     ap.add_argument("--thinking", action="store_true", help="enable DeepSeek thinking mode")
     ap.add_argument("--model", default="deepseek-v4-pro")
@@ -52,7 +54,8 @@ def main():
     config = AgentConfig(api_key=key, model=args.model, budget_usd=args.budget,
                          max_steps=args.max_steps, thinking=args.thinking)
     out = Path(args.out)
-    agent = Agent(config, out, on_event=print_event, log_path=out.parent / f"{out.name}_log.jsonl")
+    agent = Agent(config, out, on_event=print_event, log_path=out.parent / f"{out.name}_log.jsonl",
+                  ledger_path=args.ledger)
     result = agent.run(task)
     print(f"   files written: {result.files_written}")
     sys.exit(0 if result.status == "finished" else 1)

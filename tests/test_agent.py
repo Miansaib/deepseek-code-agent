@@ -190,3 +190,26 @@ def test_deepseek_wrapper_parses_response():
     assert msg["reasoning_content"] == "thinking..."
     assert msg["tool_calls"][0]["function"]["name"] == "list_dir"
     assert usage["prompt_cache_hit_tokens"] == 40 and usage["finish_reason"] == "tool_calls"
+
+
+# ---------------------------------------------------------------- ledger (budget across runs)
+def test_ledger_adds_up_runs(tmp_path):
+    ledger = tmp_path / "ledger.json"
+    for _ in range(2):
+        llm = FakeLLM([{"content": None, "tool_calls": [call(1, "finish", summary="ok")]}])
+        agent = Agent(AgentConfig(api_key="t"), tmp_path / "ws", llm=llm, ledger_path=ledger)
+        assert agent.run("task").status == "finished"
+    data = json.loads(ledger.read_text())
+    assert len(data["runs"]) == 2 and all(r["status"] == "finished" for r in data["runs"])
+    assert agent.cost.prior_spent_usd == pytest.approx(data["runs"][0]["cost_usd"])
+
+
+def test_budget_counts_earlier_runs(tmp_path):
+    ledger = tmp_path / "ledger.json"
+    ledger.write_text(json.dumps({"runs": [{"label": "old", "status": "finished",
+                                            "calls": 50, "cost_usd": 0.89}]}))
+    llm = FakeLLM([{"content": "never used"}])
+    agent = Agent(AgentConfig(api_key="t", budget_usd=0.90), tmp_path / "ws", llm=llm, ledger_path=ledger)
+    r = agent.run("task")
+    assert r.status == "budget" and llm.seen == []   # refused before spending anything
+    assert json.loads(ledger.read_text())["runs"][1]["status"] == "budget"

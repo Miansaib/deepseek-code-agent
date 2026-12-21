@@ -18,6 +18,7 @@ from pathlib import Path
 
 from .config import AgentConfig
 from .cost import BudgetExceeded, CostTracker
+from .ledger import CostLedger
 from .prompts import SYSTEM_PROMPT
 from .tools import TOOL_SCHEMAS, Workspace, truncate
 
@@ -41,14 +42,17 @@ def estimate_tokens(messages, tools) -> int:
 
 class Agent:
     def __init__(self, config: AgentConfig, workspace_dir, llm=None, on_event=None,
-                 log_path=None, clock=None):
+                 log_path=None, clock=None, ledger_path=None):
         self.config = config
         self.ws = Workspace(workspace_dir, config.command_timeout_s, config.tool_output_limit)
         if llm is None:
             from .llm import DeepSeekLLM
             llm = DeepSeekLLM(config.api_key, config.base_url, config.model, config.thinking)
         self.llm = llm
-        self.cost = CostTracker(config.budget_usd, clock=clock)
+        self.ledger = CostLedger(ledger_path) if ledger_path else None
+        prior = self.ledger.total_usd if self.ledger else 0.0
+        self.cost = CostTracker(config.budget_usd, clock=clock, prior_spent_usd=prior)
+        self._run_index = None
         self.on_event = on_event or (lambda kind, data: None)
         self.log_path = Path(log_path) if log_path else None
         self.stop_requested = False  # the GUI's Stop button will set this (Day 4)
@@ -69,11 +73,16 @@ class Agent:
                     {"role": "user", "content": task}]
         files_written = []
         nudges = 0
+        if self.ledger:
+            self._run_index = self.ledger.start_run(task.strip().splitlines()[0][:80] if task.strip() else "")
         self._emit("start", {"model": self.config.model, "budget_usd": self.config.budget_usd,
+                             "prior_spent_usd": round(self.cost.prior_spent_usd, 6),
                              "workspace": str(self.ws.root)})
 
         def result(status, summary, step):
             r = AgentResult(status, summary, step, self.cost.summary(), sorted(set(files_written)))
+            if self.ledger:
+                self.ledger.update_run(self._run_index, status=status)
             self._emit("end", {"status": status, "summary": summary, "cost": r.cost_summary})
             return r
 
@@ -94,6 +103,9 @@ class Agent:
             except Exception as e:  # network error after retries, bad API key, ...
                 return result("error", f"LLM call failed: {type(e).__name__}: {e}", step - 1)
             call_cost = self.cost.record(usage)
+            if self.ledger:  # save after every call, so a crash can't lose spending
+                self.ledger.update_run(self._run_index, calls=self.cost.calls,
+                                       cost_usd=round(self.cost.spent_usd, 6))
             # Append-only history: every request starts with the same prefix as the
             # previous one, so DeepSeek's context cache makes old tokens ~30x cheaper.
             messages.append(msg)

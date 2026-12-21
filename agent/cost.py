@@ -32,8 +32,9 @@ def _cost(prices: Prices, hit: int, miss: int, out: int) -> float:
 
 
 class CostTracker:
-    def __init__(self, budget_usd: float, clock=None):
-        self.budget_usd = budget_usd
+    def __init__(self, budget_usd: float, clock=None, prior_spent_usd: float = 0.0):
+        self.budget_usd = budget_usd            # limit for ALL runs together
+        self.prior_spent_usd = prior_spent_usd  # spent by earlier runs (from the ledger)
         # `clock` lets tests pretend it is a certain time.
         self._clock = clock or (lambda: datetime.now(timezone.utc))
         self.spent_usd = 0.0
@@ -46,9 +47,9 @@ class CostTracker:
     def check_can_afford(self, est_input_tokens: int, max_output_tokens: int) -> float:
         """Worst case: peak prices, no cache hits, model writes max_output_tokens."""
         worst = _cost(PRICES_PEAK, 0, est_input_tokens, max_output_tokens)
-        if self.spent_usd + worst > self.budget_usd:
+        if self.total_usd + worst > self.budget_usd:
             raise BudgetExceeded(
-                f"Spent ${self.spent_usd:.4f}; next call could cost up to ${worst:.4f}, "
+                f"All runs have spent ${self.total_usd:.4f}; next call could cost up to ${worst:.4f}, "
                 f"which would pass the ${self.budget_usd:.2f} budget.")
         return worst
 
@@ -74,7 +75,12 @@ class CostTracker:
         self.spent_usd += cost
         return cost
 
+    @property
+    def total_usd(self) -> float:
+        return self.prior_spent_usd + self.spent_usd
+
     def summary(self) -> str:
         return (f"{self.calls} calls | input {self.input_hit + self.input_miss:,} tokens "
                 f"({self.input_hit:,} cached) | output {self.output:,} tokens | "
-                f"${self.spent_usd:.4f} of ${self.budget_usd:.2f}")
+                f"this run ${self.spent_usd:.4f} | all runs ${self.total_usd:.4f} "
+                f"of ${self.budget_usd:.2f}")

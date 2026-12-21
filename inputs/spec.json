@@ -1,0 +1,930 @@
+{
+  "meta": {
+    "system": "Space Fractions",
+    "generated": "2026-12-21T12:55:51Z",
+    "sources": [
+      "Architecture_Documentation.md",
+      "Architecture_View.md"
+    ],
+    "generator": "preprocess/build_spec.py (deterministic, no LLM)"
+  },
+  "analysis_plan": "Analysis Plan: Scope: Design a production-ready architectural documentation for the Space Fractions system. Approach: Align with the Requirements document and 11 PlantUML diagrams to create a comprehensive architecture. Validation: Verify that every FR/NFR/ASR is mapped in the traceability matrix and that all major components have API contracts and data schemas.",
+  "overview": {
+    "description": "The Space Fractions system is a web-based, interactive learning tool designed to improve fraction-solving skills for sixth-grade students. The system consists of an introductory movie, a main menu, a series of fraction questions, and an ending scene with feedback. The architecture will follow a microservices approach, with separate components for the game logic, question management, and user interface. The system will be deployed on a cloud-based infrastructure, ensuring scalability and availability.",
+    "properties": {
+      "Chosen architectural style": "Microservices",
+      "Deployment topology": "Cloud-based infrastructure"
+    },
+    "risks": [
+      {
+        "Risk": "1. Scalability issues",
+        "Mitigation": "Implement load balancing and autoscaling"
+      },
+      {
+        "Risk": "2. Security vulnerabilities",
+        "Mitigation": "Implement encryption and secure authentication"
+      },
+      {
+        "Risk": "3. Data loss",
+        "Mitigation": "Implement regular backups and data replication"
+      }
+    ],
+    "qa_coverage": [
+      {
+        "ASR/NFR ID": "ASR-1 (data durability)",
+        "Test Type": "Unit testing, Integration testing"
+      },
+      {
+        "ASR/NFR ID": "NFR-1 (performance)",
+        "Test Type": "Load testing, Stress testing"
+      },
+      {
+        "ASR/NFR ID": "ASR-2 (security)",
+        "Test Type": "Penetration testing, Vulnerability scanning"
+      }
+    ]
+  },
+  "requirements": [
+    {
+      "id": "FR-1",
+      "type": "FR",
+      "text": "Play game",
+      "diagrams": [
+        "UseCaseDiagram"
+      ],
+      "components": [
+        "GameComponent"
+      ],
+      "artifacts": [
+        "openapi.yaml"
+      ],
+      "rationale": "Allows users to play the game"
+    },
+    {
+      "id": "NFR-1",
+      "type": "NFR",
+      "text": "Performance",
+      "diagrams": [
+        "SequenceDiagram1"
+      ],
+      "components": [
+        "GameComponent"
+      ],
+      "artifacts": [
+        "internal.proto"
+      ],
+      "rationale": "Ensures the game responds quickly to user input"
+    },
+    {
+      "id": "ASR-1",
+      "type": "ASR",
+      "text": "Data durability",
+      "diagrams": [
+        "DeploymentDiagram"
+      ],
+      "components": [
+        "QuestionComponent"
+      ],
+      "artifacts": [
+        "sql/question_ddl.sql"
+      ],
+      "rationale": "Ensures that question data is persisted and recoverable"
+    }
+  ],
+  "components": [
+    {
+      "name": "GameComponent",
+      "responsibility": "responsible for game logic and user interaction",
+      "technology_options": [
+        {
+          "category": "Language/runtime",
+          "choice": "Node.js 18-20",
+          "justification": "meets ASR-1 (data durability)"
+        },
+        {
+          "category": "Web framework",
+          "choice": "Express.js 4-5",
+          "justification": "meets NFR-1 (performance)"
+        },
+        {
+          "category": "RPC/HTTP",
+          "choice": "RESTful API",
+          "justification": "meets ASR-2 (security)"
+        },
+        {
+          "category": "Persistence",
+          "choice": "PostgreSQL 14-15",
+          "justification": "meets ASR-1 (data durability)"
+        },
+        {
+          "category": "Cache",
+          "choice": "Redis 6-7",
+          "justification": "meets NFR-1 (performance)"
+        },
+        {
+          "category": "Messaging",
+          "choice": "RabbitMQ 3-4",
+          "justification": "meets ASR-2 (security)"
+        },
+        {
+          "category": "Search",
+          "choice": "Elasticsearch 7-8",
+          "justification": "meets NFR-1 (performance)"
+        },
+        {
+          "category": "Authn/authz",
+          "choice": "OAuth2",
+          "justification": "meets ASR-2 (security)"
+        },
+        {
+          "category": "Observability",
+          "choice": "Prometheus 2-3",
+          "justification": "meets NFR-1 (performance)"
+        },
+        {
+          "category": "CI/CD",
+          "choice": "Jenkins 2-3",
+          "justification": "meets ASR-1 (data durability)"
+        },
+        {
+          "category": "Container runtime",
+          "choice": "Docker 20-21",
+          "justification": "meets ASR-1 (data durability)"
+        },
+        {
+          "category": "Infra provisioning",
+          "choice": "Terraform 1-2",
+          "justification": "meets ASR-1 (data durability)"
+        }
+      ],
+      "recommended_stack": [
+        "Node.js 18",
+        "Express.js 4",
+        "PostgreSQL 14",
+        "Redis 6",
+        "RabbitMQ 3",
+        "Elasticsearch 7",
+        "OAuth2",
+        "Prometheus 2",
+        "Jenkins 2",
+        "Docker 20",
+        "Terraform 1"
+      ],
+      "interfaces": [
+        {
+          "lang": "yml",
+          "code": "openapi: 3.0.0\ninfo:\n  title: Space Fractions API\n  description: API for the Space Fractions game\n  version: 1.0.0\npaths:\n  /play:\n    get:\n      summary: Play the game\n      responses:\n        200:\n          description: Game started\n          content:\n            application/json:\n              schema:\n                type: object\n                properties:\n                  gameId:\n                    type: integer\n                    description: Game ID"
+        },
+        {
+          "lang": "proto",
+          "code": "syntax = \"proto3\";\npackage spacefractions;\nservice GameService {\n  rpc Play(PlayRequest) returns (PlayResponse) {}\n}\nmessage PlayRequest {\n  int32 gameId = 1;\n}\nmessage PlayResponse {\n  int32 gameId = 1;\n}"
+        }
+      ],
+      "data_schema": [
+        "CREATE TABLE games (\n  id SERIAL PRIMARY KEY,\n  game_state JSONB NOT NULL\n);"
+      ],
+      "caching_consistency": [
+        "Cache game state in Redis",
+        "Use PostgreSQL for data persistence",
+        "Implement data replication for high availability"
+      ]
+    },
+    {
+      "name": "QuestionComponent",
+      "responsibility": "responsible for question management and data persistence"
+    },
+    {
+      "name": "UserComponent",
+      "responsibility": "responsible for user authentication and authorization"
+    }
+  ],
+  "diagrams": [
+    {
+      "id": "UseCaseDiagram",
+      "view": "ScenarioView",
+      "kind": "UseCase",
+      "title": "Scenario View: Use Case Diagram",
+      "actors": [
+        {
+          "id": "EndUser",
+          "label": "End User"
+        },
+        {
+          "id": "Admin",
+          "label": "Admin"
+        }
+      ],
+      "boundaries": [
+        "System"
+      ],
+      "use_cases": [
+        {
+          "id": "PlayGame",
+          "label": "Play Game",
+          "boundary": "System"
+        },
+        {
+          "id": "ViewScore",
+          "label": "View Score",
+          "boundary": "System"
+        },
+        {
+          "id": "UpdateQuestions",
+          "label": "Update Questions",
+          "boundary": "System"
+        },
+        {
+          "id": "ViewHelp",
+          "label": "View Help",
+          "boundary": "System"
+        }
+      ],
+      "relations": [
+        {
+          "from": "EndUser",
+          "type": "--",
+          "to": "PlayGame"
+        },
+        {
+          "from": "EndUser",
+          "type": "--",
+          "to": "ViewScore"
+        },
+        {
+          "from": "EndUser",
+          "type": "--",
+          "to": "ViewHelp"
+        },
+        {
+          "from": "Admin",
+          "type": "--",
+          "to": "UpdateQuestions"
+        }
+      ],
+      "source": "@startuml UseCaseDiagram\nleft to right direction\nactor EndUser as \"End User\"\nactor Admin as \"Admin\"\nrectangle System {\n  usecase \"Play Game\" as (PlayGame)\n  usecase \"View Score\" as (ViewScore)\n  usecase \"Update Questions\" as (UpdateQuestions)\n  usecase \"View Help\" as (ViewHelp)\n}\nEndUser -- (PlayGame)\nEndUser -- (ViewScore)\nEndUser -- (ViewHelp)\nAdmin -- (UpdateQuestions)\n@enduml"
+    },
+    {
+      "id": "ClassDiagram",
+      "view": "LogicView",
+      "kind": "Class",
+      "title": "Logic View: Class Diagram",
+      "classes": [
+        {
+          "name": "Game",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "string",
+              "visibility": "-"
+            },
+            {
+              "name": "score",
+              "type": "int",
+              "visibility": "-"
+            }
+          ],
+          "methods": [
+            {
+              "name": "play",
+              "params": "",
+              "returns": "void",
+              "visibility": "+"
+            },
+            {
+              "name": "viewScore",
+              "params": "",
+              "returns": "int",
+              "visibility": "+"
+            }
+          ]
+        },
+        {
+          "name": "Question",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "string",
+              "visibility": "-"
+            },
+            {
+              "name": "prompt",
+              "type": "string",
+              "visibility": "-"
+            },
+            {
+              "name": "options",
+              "type": "List<string>",
+              "visibility": "-"
+            }
+          ],
+          "methods": [
+            {
+              "name": "getPrompt",
+              "params": "",
+              "returns": "string",
+              "visibility": "+"
+            },
+            {
+              "name": "getOptions",
+              "params": "",
+              "returns": "List<string>",
+              "visibility": "+"
+            }
+          ]
+        },
+        {
+          "name": "User",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "string",
+              "visibility": "-"
+            },
+            {
+              "name": "username",
+              "type": "string",
+              "visibility": "-"
+            }
+          ],
+          "methods": [
+            {
+              "name": "playGame",
+              "params": "game: Game",
+              "returns": "void",
+              "visibility": "+"
+            },
+            {
+              "name": "viewScore",
+              "params": "game: Game",
+              "returns": "int",
+              "visibility": "+"
+            }
+          ]
+        },
+        {
+          "name": "Admin",
+          "attributes": [
+            {
+              "name": "id",
+              "type": "string",
+              "visibility": "-"
+            },
+            {
+              "name": "username",
+              "type": "string",
+              "visibility": "-"
+            }
+          ],
+          "methods": [
+            {
+              "name": "updateQuestions",
+              "params": "questions: List<Question>",
+              "returns": "void",
+              "visibility": "+"
+            }
+          ]
+        }
+      ],
+      "relations": [
+        {
+          "from": "Game",
+          "type": "--*",
+          "to": "Question"
+        },
+        {
+          "from": "User",
+          "type": "--*",
+          "to": "Game"
+        },
+        {
+          "from": "Admin",
+          "type": "--*",
+          "to": "Question"
+        }
+      ],
+      "source": "@startuml ClassDiagram\nclass Game {\n  - id: string\n  - score: int\n  + play(): void\n  + viewScore(): int\n}\nclass Question {\n  - id: string\n  - prompt: string\n  - options: List<string>\n  + getPrompt(): string\n  + getOptions(): List<string>\n}\nclass User {\n  - id: string\n  - username: string\n  + playGame(game: Game): void\n  + viewScore(game: Game): int\n}\nclass Admin {\n  - id: string\n  - username: string\n  + updateQuestions(questions: List<Question>): void\n}\nGame --* Question\nUser --* Game\nAdmin --* Question\n@enduml"
+    },
+    {
+      "id": "ObjectDiagram",
+      "view": "LogicView",
+      "kind": "Object",
+      "title": "Logic View: Object Diagram",
+      "participants": [
+        "game1",
+        "question1",
+        "user1",
+        "admin1"
+      ],
+      "relations": [
+        {
+          "from": "game1",
+          "type": "-->",
+          "to": "question1"
+        },
+        {
+          "from": "user1",
+          "type": "-->",
+          "to": "game1"
+        },
+        {
+          "from": "admin1",
+          "type": "-->",
+          "to": "question1"
+        }
+      ],
+      "source": "@startuml ObjectDiagram\nparticipant game1\nparticipant question1\nparticipant user1\nparticipant admin1\ngame1 --> question1\nuser1 --> game1\nadmin1 --> question1\n@enduml"
+    },
+    {
+      "id": "StateDiagram",
+      "view": "LogicView",
+      "kind": "State",
+      "title": "Logic View: State Diagram",
+      "states": [
+        "Playing",
+        "Paused",
+        "GameOver"
+      ],
+      "transitions": [
+        {
+          "from": "[*]",
+          "to": "Playing",
+          "trigger": null
+        },
+        {
+          "from": "Playing",
+          "to": "Paused",
+          "trigger": "pause()"
+        },
+        {
+          "from": "Paused",
+          "to": "Playing",
+          "trigger": "resume()"
+        },
+        {
+          "from": "Playing",
+          "to": "GameOver",
+          "trigger": "gameOver()"
+        }
+      ],
+      "source": "@startuml StateDiagram\nstate Playing\nstate Paused\nstate GameOver\n[*] --> Playing\nPlaying --> Paused : pause()\nPaused --> Playing : resume()\nPlaying --> GameOver : gameOver()\n@enduml"
+    },
+    {
+      "id": "ActivityDiagram",
+      "view": "ProcessView",
+      "kind": "Activity",
+      "title": "Process View: Activity Diagram",
+      "flow": [
+        "start",
+        "action: play game",
+        "if (game over?) then (yes)",
+        "action: game over",
+        "else (no)",
+        "action: continue playing",
+        "endif",
+        "action: calculate score",
+        "action: display score",
+        "stop"
+      ],
+      "actions": [
+        "play game",
+        "game over",
+        "continue playing",
+        "calculate score",
+        "display score"
+      ],
+      "decisions": [
+        {
+          "condition": "game over?",
+          "then": "yes"
+        }
+      ],
+      "source": "@startuml ActivityDiagram\nstart\n:play game;\nif (game over?) then (yes)\n  :game over;\nelse (no)\n  :continue playing;\nendif\n:calculate score;\n:display score;\nstop\n@enduml"
+    },
+    {
+      "id": "SequenceDiagram1",
+      "view": "ProcessView",
+      "kind": "Sequence",
+      "title": "Process View: Sequence Diagram",
+      "participants": [
+        "User",
+        "Game",
+        "Question"
+      ],
+      "messages": [
+        {
+          "from": "User",
+          "to": "Game",
+          "text": "play()"
+        },
+        {
+          "from": "Game",
+          "to": "Question",
+          "text": "getPrompt()"
+        },
+        {
+          "from": "Question",
+          "to": "Game",
+          "text": "return prompt"
+        },
+        {
+          "from": "Game",
+          "to": "User",
+          "text": "display prompt"
+        },
+        {
+          "from": "User",
+          "to": "Game",
+          "text": "submit answer"
+        },
+        {
+          "from": "Game",
+          "to": "Question",
+          "text": "check answer"
+        },
+        {
+          "from": "Question",
+          "to": "Game",
+          "text": "return result"
+        },
+        {
+          "from": "Game",
+          "to": "User",
+          "text": "display result"
+        }
+      ],
+      "source": "@startuml SequenceDiagram1\nparticipant User\nparticipant Game\nparticipant Question\nUser->>Game: play()\nGame->>Question: getPrompt()\nQuestion->>Game: return prompt\nGame->>User: display prompt\nUser->>Game: submit answer\nGame->>Question: check answer\nQuestion->>Game: return result\nGame->>User: display result\n@enduml"
+    },
+    {
+      "id": "SequenceDiagram2",
+      "view": "ProcessView",
+      "kind": "Sequence",
+      "title": "Process View: Sequence Diagram",
+      "participants": [
+        "Admin",
+        "Question"
+      ],
+      "messages": [
+        {
+          "from": "Admin",
+          "to": "Question",
+          "text": "update()"
+        },
+        {
+          "from": "Question",
+          "to": "Admin",
+          "text": "return success"
+        }
+      ],
+      "source": "@startuml SequenceDiagram2\nparticipant Admin\nparticipant Question\nAdmin->>Question: update()\nQuestion->>Admin: return success\n@enduml"
+    },
+    {
+      "id": "CollaborationDiagram1",
+      "view": "ProcessView",
+      "kind": "Collaboration",
+      "title": "Process View: Collaboration Diagram",
+      "participants": [
+        "User",
+        "Game",
+        "Question"
+      ],
+      "messages": [
+        {
+          "from": "User",
+          "to": "Game",
+          "text": "play()"
+        },
+        {
+          "from": "Game",
+          "to": "Question",
+          "text": "getPrompt()"
+        },
+        {
+          "from": "Question",
+          "to": "Game",
+          "text": "return prompt"
+        },
+        {
+          "from": "Game",
+          "to": "User",
+          "text": "display prompt"
+        },
+        {
+          "from": "User",
+          "to": "Game",
+          "text": "submit answer"
+        },
+        {
+          "from": "Game",
+          "to": "Question",
+          "text": "check answer"
+        },
+        {
+          "from": "Question",
+          "to": "Game",
+          "text": "return result"
+        },
+        {
+          "from": "Game",
+          "to": "User",
+          "text": "display result"
+        }
+      ],
+      "notes": [
+        "Scenario: Play Game"
+      ],
+      "source": "@startuml CollaborationDiagram1\nparticipant User\nparticipant Game\nparticipant Question\nUser->>Game: play()\nGame->>Question: getPrompt()\nQuestion->>Game: return prompt\nGame->>User: display prompt\nUser->>Game: submit answer\nGame->>Question: check answer\nQuestion->>Game: return result\nGame->>User: display result\nnote right of Game: Scenario: Play Game\n@enduml"
+    },
+    {
+      "id": "CollaborationDiagram2",
+      "view": "ProcessView",
+      "kind": "Collaboration",
+      "title": "Process View: Collaboration Diagram",
+      "participants": [
+        "Admin",
+        "Question"
+      ],
+      "messages": [
+        {
+          "from": "Admin",
+          "to": "Question",
+          "text": "update()"
+        },
+        {
+          "from": "Question",
+          "to": "Admin",
+          "text": "return success"
+        }
+      ],
+      "notes": [
+        "Scenario: Update Questions"
+      ],
+      "source": "@startuml CollaborationDiagram2\nparticipant Admin\nparticipant Question\nAdmin->>Question: update()\nQuestion->>Admin: return success\nnote right of Question: Scenario: Update Questions\n@enduml"
+    },
+    {
+      "id": "PackageDiagram",
+      "view": "DevelopmentView",
+      "kind": "Package",
+      "title": "Development View: Package Diagram",
+      "packages": [
+        "Game",
+        "User",
+        "Admin"
+      ],
+      "classes": [
+        {
+          "name": "Game",
+          "package": "Game"
+        },
+        {
+          "name": "Question",
+          "package": "Game"
+        },
+        {
+          "name": "User",
+          "package": "User"
+        },
+        {
+          "name": "Admin",
+          "package": "Admin"
+        }
+      ],
+      "relations": [
+        {
+          "from": "Game",
+          "type": "--",
+          "to": "User"
+        },
+        {
+          "from": "Game",
+          "type": "--",
+          "to": "Admin"
+        }
+      ],
+      "source": "@startuml PackageDiagram\npackage Game {\n  class Game\n  class Question\n}\npackage User {\n  class User\n}\npackage Admin {\n  class Admin\n}\nGame -- User\nGame -- Admin\n@enduml"
+    },
+    {
+      "id": "ComponentDiagram",
+      "view": "DevelopmentView",
+      "kind": "Component",
+      "title": "Development View: Component Diagram",
+      "artifacts": [
+        "GameComponent",
+        "QuestionComponent",
+        "UserComponent",
+        "AdminComponent"
+      ],
+      "relations": [
+        {
+          "from": "GameComponent",
+          "type": "--",
+          "to": "QuestionComponent"
+        },
+        {
+          "from": "GameComponent",
+          "type": "--",
+          "to": "UserComponent"
+        },
+        {
+          "from": "GameComponent",
+          "type": "--",
+          "to": "AdminComponent"
+        }
+      ],
+      "source": "@startuml ComponentDiagram\nartifact GameComponent\nartifact QuestionComponent\nartifact UserComponent\nartifact AdminComponent\nGameComponent -- QuestionComponent\nGameComponent -- UserComponent\nGameComponent -- AdminComponent\n@enduml"
+    },
+    {
+      "id": "DeploymentDiagram",
+      "view": "PhysicalView",
+      "kind": "Deployment",
+      "title": "Physical View: Deployment Diagram",
+      "nodes": [
+        "GameServer",
+        "QuestionServer",
+        "UserClient",
+        "AdminClient"
+      ],
+      "relations": [
+        {
+          "from": "GameServer",
+          "type": "--",
+          "to": "QuestionServer"
+        },
+        {
+          "from": "GameServer",
+          "type": "--",
+          "to": "UserClient"
+        },
+        {
+          "from": "GameServer",
+          "type": "--",
+          "to": "AdminClient"
+        }
+      ],
+      "source": "@startuml DeploymentDiagram\nnode GameServer\nnode QuestionServer\nnode UserClient\nnode AdminClient\nGameServer -- QuestionServer\nGameServer -- UserClient\nGameServer -- AdminClient\n@enduml"
+    },
+    {
+      "id": "ContainerDiagram",
+      "view": "PhysicalView",
+      "kind": "Container",
+      "title": "Physical View: Container Diagram",
+      "artifacts": [
+        "GameContainer",
+        "QuestionContainer",
+        "UserContainer",
+        "AdminContainer"
+      ],
+      "relations": [
+        {
+          "from": "GameContainer",
+          "type": "--",
+          "to": "QuestionContainer"
+        },
+        {
+          "from": "GameContainer",
+          "type": "--",
+          "to": "UserContainer"
+        },
+        {
+          "from": "GameContainer",
+          "type": "--",
+          "to": "AdminContainer"
+        }
+      ],
+      "source": "@startuml ContainerDiagram\nartifact GameContainer\nartifact QuestionContainer\nartifact UserContainer\nartifact AdminContainer\nGameContainer -- QuestionContainer\nGameContainer -- UserContainer\nGameContainer -- AdminContainer\n@enduml"
+    }
+  ],
+  "sections": {
+    "operations_deployment": {
+      "text": "Use PostgreSQL replication for high availability\nImplement regular backups and data replication",
+      "tables": [],
+      "code": [
+        {
+          "lang": "yml",
+          "code": "apiVersion: apps/v1\nkind: Deployment\nmetadata:\n  name: spacefractions\nspec:\n  replicas: 3\n  selector:\n    matchLabels:\n      app: spacefractions\n  template:\n    metadata:\n      labels:\n        app: spacefractions\n    spec:\n      containers:\n      - name: spacefractions\n        image: spacefractions:latest\n        ports:\n        - containerPort: 80"
+        }
+      ]
+    },
+    "security_design": {
+      "text": "Implement OAuth2 for authentication and authorization\nUse secure password storage and transmission\nUse a secrets manager like Hashicorp's Vault\nRotate secrets regularly\nImplement TLS encryption for all communication\nUse a service mesh like Istio for traffic management and security\nTop 5 threats: unauthorized access, data breaches, denial of service, malware, and phishing\nMitigations: implement secure authentication and authorization, use encryption, and monitor for suspicious activity",
+      "tables": [],
+      "code": []
+    },
+    "observability_sre": {
+      "text": "GameComponent: game start rate, game completion rate, user engagement\nQuestionComponent: question response rate, question accuracy rate\nSLO: 99.99% uptime\nError budget: 1%\nRTO: 1 hour\nRPO: 1 hour\nImplement a dashboard for monitoring key metrics\nCreate a runbook for common issues and errors",
+      "tables": [],
+      "code": []
+    },
+    "testing_strategy": {
+      "text": "Use a test data management tool like TestRail\nImplement environment isolation using Docker and Kubernetes",
+      "tables": [
+        [
+          {
+            "Test Type": "Unit testing",
+            "GameComponent": "",
+            "QuestionComponent": ""
+          },
+          {
+            "Test Type": "Integration testing",
+            "GameComponent": "",
+            "QuestionComponent": ""
+          },
+          {
+            "Test Type": "Contract testing",
+            "GameComponent": "",
+            "QuestionComponent": ""
+          },
+          {
+            "Test Type": "E2E testing",
+            "GameComponent": "",
+            "QuestionComponent": ""
+          },
+          {
+            "Test Type": "Chaos testing",
+            "GameComponent": "",
+            "QuestionComponent": ""
+          }
+        ]
+      ],
+      "code": []
+    },
+    "migration_data_conversion_rollout_plan": {
+      "text": "Migrate game data to new database\nUpdate game logic to use new database\nDeploy new game component\nUse a data sync tool like Apache NiFi\nImplement data replication for high availability\nImplement backwards compatibility for 1 year\nUse a migration window of 1 month",
+      "tables": [],
+      "code": []
+    },
+    "tradeoffs_alternatives": {
+      "text": "Alternative 1: Use a monolithic architecture\nAlternative 2: Use a serverless architecture\nWhy chosen: Meets ASR-1 (data durability), NFR-1 (performance), and ASR-2 (security)",
+      "tables": [],
+      "code": []
+    },
+    "open_questions_assumptions": {
+      "text": "A1: The game will be played by 1000 users concurrently A2: The game will be played for 1 hour per session\nWhat is the expected user growth rate?\nWhat is the expected game session length?",
+      "tables": [],
+      "code": []
+    }
+  },
+  "assumptions": [
+    {
+      "id": "A1",
+      "text": "The game will be played by 1000 users concurrently"
+    },
+    {
+      "id": "A2",
+      "text": "The game will be played for 1 hour per session"
+    }
+  ],
+  "open_questions": [
+    "What is the expected user growth rate?",
+    "What is the expected game session length?"
+  ],
+  "deliverables": [
+    "architecture.md",
+    "openapi.yaml",
+    "internal.proto",
+    "k8s/spacefractions-deployment.yaml",
+    "sql/game_ddl.sql",
+    "traceability_matrix.csv"
+  ],
+  "consistency_issues": [
+    {
+      "check": "traceability",
+      "message": "ASR-2 is mentioned in the document but has no row in the traceability matrix."
+    },
+    {
+      "check": "artifacts",
+      "message": "ASR-1 names artifact 'sql/question_ddl.sql', which is not in the deliverables list (architecture.md, internal.proto, k8s/spacefractions-deployment.yaml, openapi.yaml, sql/game_ddl.sql, traceability_matrix.csv)."
+    },
+    {
+      "check": "components",
+      "message": "'AdminComponent' appears in the component diagram but is not described in the documentation."
+    },
+    {
+      "check": "traceability",
+      "message": "Use case 'View Score' has no matching requirement in the traceability matrix."
+    },
+    {
+      "check": "traceability",
+      "message": "Use case 'Update Questions' has no matching requirement in the traceability matrix."
+    },
+    {
+      "check": "traceability",
+      "message": "Use case 'View Help' has no matching requirement in the traceability matrix."
+    },
+    {
+      "check": "design",
+      "message": "Component 'QuestionComponent' has no detailed design section (stack, API, schema)."
+    },
+    {
+      "check": "design",
+      "message": "Component 'UserComponent' has no detailed design section (stack, API, schema)."
+    },
+    {
+      "check": "sre",
+      "message": "SLO 99.99% implies an error budget of 0.01%, but the document states 1%."
+    },
+    {
+      "check": "completeness",
+      "message": "A table in section 'testing_strategy' has only empty cells."
+    }
+  ]
+}
