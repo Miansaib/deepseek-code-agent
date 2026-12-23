@@ -9,8 +9,10 @@ The example input is the *Space Fractions* specification (a fraction game for gr
 generated it as a working Tkinter desktop game, with 54 tests and a SQLite question store.
 
 - **Demo video:** *(link added after upload)*
-- **Download:** `DeepSeekCodeAgent.exe` on the *Releases* page. It runs on Windows without Python.
-- **Generated game:** see the `space-fractions` repository *(link added after upload)*
+- **Download:** [`DeepSeekCodeAgent.exe`, release v1.0.0](https://github.com/Miansaib/deepseek-code-agent/releases/tag/v1.0.0).
+  It runs on Windows without Python.
+- **Generated game:** [github.com/Miansaib/space-fractions](https://github.com/Miansaib/space-fractions),
+  including the agent's step-by-step log (`.agent/run_log.jsonl`)
 
 ## Results
 
