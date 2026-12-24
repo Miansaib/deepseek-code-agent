@@ -8,7 +8,7 @@ hard spending limit below US$1 for **all runs together**.
 The example input is the *Space Fractions* specification (a fraction game for grade 6). The agent
 generated it as a working Tkinter desktop game, with 54 tests and a SQLite question store.
 
-- **Demo video:** *(link added after upload)*
+- **Demo video:** https://youtu.be/yGb1tTuRNbE
 - **Download:** [`DeepSeekCodeAgent.exe`, release v1.0.0](https://github.com/Miansaib/deepseek-code-agent/releases/tag/v1.0.0).
   It runs on Windows without Python.
 - **Generated game:** [github.com/Miansaib/space-fractions](https://github.com/Miansaib/space-fractions),
